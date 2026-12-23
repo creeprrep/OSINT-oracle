@@ -1,0 +1,23 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    environment:
+      ORACLE_ALLOWED_HOSTS: '["127.0.0.1","localhost","backend"]'
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - oracle-data:/app/data
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+    environment:
+      ORACLE_API_TARGET: http://backend:8000
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - backend
+volumes:
+  oracle-data:
