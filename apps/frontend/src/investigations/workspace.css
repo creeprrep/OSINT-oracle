@@ -191,3 +191,8 @@ a:focus-visible {
   padding: 6px;
   color: #e2e8f0;
 }
+
+.assistant-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -73,11 +73,15 @@ export function Tasks({ caseId }: { caseId: string }) {
         if (active) retry = window.setTimeout(connect, 3000)
       }
     }
-    connect()
+    const start = window.setTimeout(connect, 0)
     return () => {
       active = false
+      window.clearTimeout(start)
       window.clearTimeout(retry)
-      socket?.close()
+      if (socket?.readyState === WebSocket.OPEN) socket.close()
+      else if (socket?.readyState === WebSocket.CONNECTING) {
+        socket.onopen = () => socket?.close()
+      }
     }
   }, [cache, caseId])
   const action = useMutation({
@@ -104,6 +108,7 @@ export function Tasks({ caseId }: { caseId: string }) {
       void cache.invalidateQueries({
         queryKey: ['intelligence', 'observations', caseId],
       })
+      void cache.invalidateQueries({ queryKey: ['ai-runs', caseId] })
     }
     completed.current = next
   }, [query.data, cache, caseId])

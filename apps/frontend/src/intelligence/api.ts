@@ -27,7 +27,7 @@ export interface Observation {
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch('/api/v1/' + path, {
     ...options,
-    signal: AbortSignal.timeout(55000),
+    signal: AbortSignal.timeout(70000),
   })
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null)

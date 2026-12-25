@@ -97,6 +97,7 @@ export function App() {
   const caseId = cases ? parts[1] : undefined
   const tab =
     parts[2] === 'intelligence' ||
+    parts[2] === 'ai' ||
     parts[2] === 'graph' ||
     parts[2] === 'entities' ||
     parts[2] === 'relations' ||

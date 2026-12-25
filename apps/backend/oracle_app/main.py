@@ -12,6 +12,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from oracle_app.ai.api import router as ai_router
 from oracle_app.config import Settings
 from oracle_app.database import create_engine
 from oracle_app.graph import router as graph_router
@@ -21,7 +22,7 @@ from oracle_app.tasks import TaskEngine
 from oracle_app.tasks import router as task_router
 
 logger = logging.getLogger(__name__)
-SCHEMA_REVISION = "0008_task_logs"
+SCHEMA_REVISION = "0013_graph_apply"
 
 
 class Health(BaseModel):
@@ -38,7 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        _app.state.task_engine = TaskEngine(_app.state.sessions)
+        _app.state.task_engine = TaskEngine(_app.state.sessions, settings)
         try:
             await _app.state.task_engine.start()
         except SQLAlchemyError:
@@ -52,10 +53,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="ORACLE API", version="0.1.0", lifespan=lifespan)
     app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
     app.state.allowed_origins = settings.allowed_origins
+    app.state.settings = settings
     app.include_router(investigations_router)
     app.include_router(intelligence_router)
     app.include_router(graph_router)
     app.include_router(task_router)
+    app.include_router(ai_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,

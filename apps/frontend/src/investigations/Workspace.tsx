@@ -13,6 +13,7 @@ import { MergeDialog } from './MergeDialog'
 import { CaseOverview } from './CaseOverview'
 import { IntelligencePanel } from '../intelligence/Intelligence'
 import { RecordEditor } from './RecordEditor'
+import { Assistant } from '../ai/Assistant'
 
 const GraphWorkspace = lazy(() =>
   import('../graph/GraphExplorer').then((module) => ({
@@ -21,12 +22,13 @@ const GraphWorkspace = lazy(() =>
 )
 
 const tabs: {
-  id: Exclude<Resource, 'cases'> | 'overview' | 'intelligence' | 'graph'
+  id: Exclude<Resource, 'cases'> | 'overview' | 'intelligence' | 'graph' | 'ai'
   title: string
 }[] = [
   { id: 'overview', title: 'Обзор' },
   { id: 'intelligence', title: 'Исследования' },
   { id: 'graph', title: 'Граф' },
+  { id: 'ai', title: 'AI-помощник' },
   { id: 'entities', title: 'Объекты' },
   { id: 'relations', title: 'Связи' },
   { id: 'notes', title: 'Заметки' },
@@ -263,6 +265,7 @@ export function Workspace({
     | 'overview'
     | 'intelligence'
     | 'graph'
+    | 'ai'
 }) {
   const query = useRecord('cases', caseId)
   const [editing, setEditing] = useState(false)
@@ -313,6 +316,8 @@ export function Workspace({
           goal={query.data.goal}
           tags={query.data.tags}
         />
+      ) : tab === 'ai' ? (
+        <Assistant caseId={caseId} />
       ) : tab === 'graph' ? (
         <Suspense fallback={<p role="status">Загрузка графа…</p>}>
           <GraphWorkspace caseId={caseId} />

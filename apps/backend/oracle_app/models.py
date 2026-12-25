@@ -155,3 +155,27 @@ class TaskLog(Base):
     )
     message: Mapped[str] = mapped_column(Text)
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    case_id: Mapped[str] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    role: Mapped[str] = mapped_column(String(20))
+    content: Mapped[str] = mapped_column(Text)
+    source_ids: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+
+
+class AgentRun(Base):
+    __tablename__ = "agent_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    case_id: Mapped[str] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    agent: Mapped[str] = mapped_column(String(30))
+    instruction: Mapped[str] = mapped_column(Text)
+    result: Mapped[dict] = mapped_column(JSON)
+    review_status: Mapped[str] = mapped_column(String(20), default="pending")
+    graph_applied_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
