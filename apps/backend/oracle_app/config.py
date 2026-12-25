@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite+aiosqlite:///{(ROOT / 'data' / 'oracle.db').as_posix()}"
     allowed_origins: list[str] = ["http://127.0.0.1:5173", "http://localhost:5173"]
     allowed_hosts: list[str] = ["127.0.0.1", "localhost"]
+    ai_provider: str = "ollama"
+    ai_base_url: str = "http://127.0.0.1:11434"
+    ai_model: str = ""
+    ai_api_key: str = ""
 
     @field_validator("database_url")
     @classmethod

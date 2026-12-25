@@ -12,6 +12,9 @@ from fastapi import APIRouter, HTTPException, Query, Request, WebSocket, WebSock
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, update
 
+from oracle_app.ai.agents import AGENTS
+from oracle_app.ai.api import AgentInput, execute_agent
+from oracle_app.ai.workflow import execute_workflow
 from oracle_app.intelligence.api import ensure_enabled, execute_module, get_module, store_result
 from oracle_app.intelligence.files import MAX_FILE_BYTES
 from oracle_app.intelligence.progress import progress_reporter
@@ -116,8 +119,9 @@ async def execute_file(task: InvestigationTask, session):
 
 
 class TaskEngine:
-    def __init__(self, sessions):
+    def __init__(self, sessions, settings):
         self.sessions = sessions
+        self.settings = settings
         self.queue: asyncio.Queue[str] = asyncio.Queue(maxsize=100)
         self.workers: list[asyncio.Task] = []
         self.running: dict[str, asyncio.Task] = {}
@@ -170,7 +174,32 @@ class TaskEngine:
                     session.add(TaskLog(task_id=task_id, message=f"Попытка {task.attempts}"))
                     await session.commit()
                     try:
-                        if task.module in {"image", "document"}:
+                        if task.module == "ai:workflow":
+
+                            async def record_agent_progress(message: str):
+                                async with self.sessions() as log_session:
+                                    log_session.add(TaskLog(task_id=task_id, message=message))
+                                    await log_session.commit()
+
+                            await execute_workflow(
+                                UUID(task.case_id),
+                                AgentInput.model_validate(task.payload),
+                                self.settings,
+                                session,
+                                record_agent_progress,
+                            )
+                            observation = None
+                        elif task.module.startswith("ai:"):
+                            await execute_agent(
+                                UUID(task.case_id),
+                                task.module[3:],
+                                AgentInput.model_validate(task.payload),
+                                self.settings,
+                                session,
+                                commit=False,
+                            )
+                            observation = None
+                        elif task.module in {"image", "document"}:
                             session.add(
                                 TaskLog(
                                     task_id=task_id, message="Анализ файла в отдельном процессе"
@@ -209,7 +238,7 @@ class TaskEngine:
                         )
                         await session.commit()
                         await asyncio.sleep(2 ** (attempt + 1))
-                task.observation_id = observation.id
+                task.observation_id = observation.id if observation else None
                 task.status = "completed"
                 task.progress = 100
                 session.add(TaskLog(task_id=task_id, message="Исследование завершено"))
@@ -305,6 +334,33 @@ async def create_file_task(
         session.add(task)
         await session.flush()
         session.add(TaskLog(task_id=task.id, message="Задача добавлена в очередь"))
+        await session.commit()
+        engine.queue.put_nowait(task.id)
+    return task
+
+
+@router.post("/agent/{name}", status_code=201, response_model=TaskOutput)
+async def create_agent_task(
+    case_id: UUID, name: str, payload: AgentInput, request: Request, session: Session
+):
+    await require_case(session, case_id)
+    if name not in AGENTS and name != "workflow":
+        raise HTTPException(404, "Агент не найден")
+    engine: TaskEngine = request.app.state.task_engine
+    if not engine.workers:
+        raise HTTPException(503, "Очередь недоступна. Проверьте схему базы")
+    async with engine.lock:
+        if engine.queue.full():
+            raise HTTPException(429, "Очередь задач заполнена")
+        task = InvestigationTask(
+            case_id=str(case_id),
+            module="ai:" + name,
+            payload=payload.model_dump(mode="json"),
+            status="queued",
+        )
+        session.add(task)
+        await session.flush()
+        session.add(TaskLog(task_id=task.id, message="Анализ добавлен в очередь"))
         await session.commit()
         engine.queue.put_nowait(task.id)
     return task
